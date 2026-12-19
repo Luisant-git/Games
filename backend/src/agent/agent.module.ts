@@ -3,7 +3,6 @@ import { JwtModule } from '@nestjs/jwt';
 import { PassportModule } from '@nestjs/passport';
 import { AgentController } from './agent.controller';
 import { AgentService } from './agent.service';
-import { PrismaService } from '../prisma.service';
 import { JwtStrategy } from '../auth/strategies/jwt.strategy';
 
 @Module({
@@ -15,7 +14,7 @@ import { JwtStrategy } from '../auth/strategies/jwt.strategy';
     }),
   ],
   controllers: [AgentController],
-  providers: [AgentService, PrismaService, JwtStrategy],
+  providers: [AgentService, JwtStrategy],
   exports: [AgentService],
 })
 export class AgentModule {}

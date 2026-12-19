@@ -3,7 +3,6 @@ import { JwtModule } from '@nestjs/jwt';
 import { PassportModule } from '@nestjs/passport';
 import { PlayerController } from './player.controller';
 import { PlayerService } from './player.service';
-import { PrismaService } from '../prisma.service';
 import { JwtStrategy } from '../auth/strategies/jwt.strategy';
 
 @Module({
@@ -15,7 +14,7 @@ import { JwtStrategy } from '../auth/strategies/jwt.strategy';
     }),
   ],
   controllers: [PlayerController],
-  providers: [PlayerService, PrismaService, JwtStrategy],
+  providers: [PlayerService, JwtStrategy],
   exports: [PlayerService],
 })
 export class PlayerModule {}
