@@ -94,6 +94,7 @@ export class ResultService {
       BC: c + d,
       ABC: b + c + d,
       ABCD: a + b + c + d,
+      DABC: a + b + c + d,
     };
   }
 
@@ -128,6 +129,9 @@ export class ResultService {
       winRate: string | number;
     }> = [];
 
+    const allGames = await this.prisma.game.findMany();
+    const gameMap = new Map(allGames.map((g) => [g.id, g]));
+
     for (let num = 11111; num < 100000; num++) {
       const fiveDigitNumber = num.toString();
 
@@ -149,11 +153,14 @@ export class ResultService {
           totalBets++;
           totalBetAmount += gameplay.amount;
 
-          const isWinning = this.checkIfBetWins(gameplay, boards);
+          const winAmount = await this.calculateWinAmount(
+            gameplay,
+            boards,
+            gameMap,
+          );
 
-          if (isWinning) {
+          if (winAmount > 0) {
             winningBets++;
-            const winAmount = await this.calculateWinAmount(gameplay, boards);
             totalWinAmount += winAmount;
             totalProfit -= winAmount; // Loss for house
           } else {
@@ -196,174 +203,91 @@ export class ResultService {
     };
   }
 
-  private checkIfBetWins(gameplay: any, boards: any): boolean {
-    const { board, numbers, betType } = gameplay;
-
-    const winningNumber = boards[board];
-
-    if (!winningNumber) return false;
-
-    let betNumbers: string[];
+  private parseBetNumbers(numbers: any): string[] {
     try {
       if (typeof numbers === 'string') {
         try {
-          betNumbers = JSON.parse(numbers).map((n) => n.toString());
+          const parsed = JSON.parse(numbers);
+          return Array.isArray(parsed)
+            ? parsed.map((n) => n.toString())
+            : [parsed.toString()];
         } catch {
-          betNumbers = [numbers];
+          return [numbers];
         }
-      } else if (Array.isArray(numbers)) {
-        betNumbers = numbers.map((n) => n.toString());
-      } else {
-        betNumbers = [numbers.toString()];
       }
+      if (Array.isArray(numbers)) {
+        return numbers.map((n) => n.toString());
+      }
+      return [numbers.toString()];
     } catch {
-      betNumbers = [numbers.toString()];
+      return [String(numbers ?? '')];
     }
-
-    if (betType === 'TRIPLE_DIGIT' || betType === 'FOUR_DIGIT') {
-      const combinedBetNumber = betNumbers.join('');
-      return combinedBetNumber === winningNumber.toString();
-    }
-
-    return betNumbers.some(
-      (betNum) => betNum.toString() === winningNumber.toString(),
-    );
   }
 
-  private async calculateWinAmount(
+  private getWinningNumber(gameplay: any, boards: any): string | undefined {
+    const { board, betType } = gameplay;
+    if (!boards) return undefined;
+
+    if (betType === 'TRIPLE_DIGIT') {
+      return boards.ABC;
+    }
+    if (betType === 'FOUR_DIGIT') {
+      const normalized = board?.toString().toUpperCase();
+      return boards[board] ?? boards[normalized] ?? boards.DABC ?? boards.ABCD;
+    }
+    return boards[board] ?? boards[board?.toString().toUpperCase()];
+  }
+
+  async calculateWinAmount(
     gameplay: any,
     boards: any,
+    gameMap?: Map<number, any>,
   ): Promise<number> {
-    const { gameId, amount, qty, board, numbers } = gameplay;
+    const { gameId, qty, betType, numbers } = gameplay;
 
-    const game = await this.prisma.game.findUnique({ where: { id: gameId } });
+    const game = gameMap
+      ? gameMap.get(gameId)
+      : await this.prisma.game.findUnique({ where: { id: gameId } });
     if (!game) return 0;
 
-    const winningNumber = boards[board];
+    const winningNumber = this.getWinningNumber(gameplay, boards);
+    if (!winningNumber) return 0;
 
-    let betNumbers: string[];
-    try {
-      if (typeof numbers === 'string') {
-        try {
-          betNumbers = JSON.parse(numbers).map((n) => n.toString());
-        } catch {
-          betNumbers = [numbers];
-        }
-      } else if (Array.isArray(numbers)) {
-        betNumbers = numbers.map((n) => n.toString());
-      } else {
-        betNumbers = [numbers.toString()];
-      }
-    } catch {
-      betNumbers = [numbers.toString()];
-    }
+    const betNumbers = this.parseBetNumbers(numbers);
+    const winNum = winningNumber.toString();
 
-    console.log(
-      'CHECK NUMBER: ',
-      winningNumber,
-      betNumbers,
-      'betType:',
-      gameplay.betType,
-    );
-
-    let combinedBetNumber = '';
-    if (
-      gameplay.betType === 'TRIPLE_DIGIT' ||
-      gameplay.betType === 'FOUR_DIGIT'
-    ) {
-      combinedBetNumber = betNumbers.join('');
-      console.log(
-        'Combined bet number:',
-        combinedBetNumber,
-        'vs winning:',
-        winningNumber,
-      );
-    }
-
-    // Check if bet wins
-    const isWinning =
-      gameplay.betType === 'TRIPLE_DIGIT' || gameplay.betType === 'FOUR_DIGIT'
-        ? combinedBetNumber === winningNumber.toString()
-        : betNumbers.some(
-            (betNum) => betNum.toString() === winningNumber.toString(),
-          );
-
-    if (!isWinning) return 0;
-
-    // For multi-digit games, check partial matches
-    if (
-      gameplay.betType === 'TRIPLE_DIGIT' ||
-      gameplay.betType === 'FOUR_DIGIT'
-    ) {
-      const betNum = combinedBetNumber || betNumbers.join('');
-      const winNum = winningNumber.toString();
-
-      console.log(
-        `Multi-digit calculation: betType=${gameplay.betType}, betNum=${betNum}, winNum=${winNum}`,
-      );
+    if (betType === 'TRIPLE_DIGIT' || betType === 'FOUR_DIGIT') {
+      const betNum = betNumbers.join('');
 
       if (betNum === winNum) {
-        const winAmount = (game.winningAmount || 0) * qty;
-        console.log(
-          `Exact match: winAmount=${winAmount} (${game.winningAmount} * ${qty})`,
-        );
-        return winAmount;
+        return (game.winningAmount || 0) * qty;
       }
 
-      if (gameplay.betType === 'TRIPLE_DIGIT') {
-        // Check last 2 digits match
+      if (betType === 'TRIPLE_DIGIT') {
         if (betNum.slice(-2) === winNum.slice(-2)) {
-          const winAmount = (game.doubleDigitMatching || 0) * qty;
-          console.log(
-            `Triple-digit 2-digit match: ${betNum.slice(-2)} == ${winNum.slice(-2)}, winAmount=${winAmount}`,
-          );
-          return winAmount;
+          return (game.doubleDigitMatching || 0) * qty;
         }
-        // Check last digit match
         if (betNum.slice(-1) === winNum.slice(-1)) {
-          const winAmount = (game.singleDigitMatching || 0) * qty;
-          console.log(
-            `Triple-digit 1-digit match: ${betNum.slice(-1)} == ${winNum.slice(-1)}, winAmount=${winAmount}`,
-          );
-          return winAmount;
+          return (game.singleDigitMatching || 0) * qty;
         }
+        return 0;
       }
 
-      if (gameplay.betType === 'FOUR_DIGIT') {
-        // Check last 3 digits match
-        if (betNum.slice(-3) === winNum.slice(-3)) {
-          const winAmount = (game.tripleDigitMatching || 0) * qty;
-          console.log(
-            `Four-digit 3-digit match: ${betNum.slice(-3)} == ${winNum.slice(-3)}, winAmount=${winAmount}`,
-          );
-          return winAmount;
-        }
-        // Check last 2 digits match
-        if (betNum.slice(-2) === winNum.slice(-2)) {
-          const winAmount = (game.doubleDigitMatching || 0) * qty;
-          console.log(
-            `Four-digit 2-digit match: ${betNum.slice(-2)} == ${winNum.slice(-2)}, winAmount=${winAmount}`,
-          );
-          return winAmount;
-        }
-        // Check last digit match
-        if (betNum.slice(-1) === winNum.slice(-1)) {
-          const winAmount = (game.singleDigitMatching || 0) * qty;
-          console.log(
-            `Four-digit 1-digit match: ${betNum.slice(-1)} == ${winNum.slice(-1)}, winAmount=${winAmount}`,
-          );
-          return winAmount;
-        }
+      // FOUR_DIGIT partial matches: last 3 -> last 2 -> last 1
+      if (betNum.slice(-3) === winNum.slice(-3)) {
+        return (game.tripleDigitMatching || 0) * qty;
       }
-      console.log(`No partial matches found for ${gameplay.betType}`);
+      if (betNum.slice(-2) === winNum.slice(-2)) {
+        return (game.doubleDigitMatching || 0) * qty;
+      }
+      if (betNum.slice(-1) === winNum.slice(-1)) {
+        return (game.singleDigitMatching || 0) * qty;
+      }
+      return 0;
     }
 
-    // For exact matches or single/double digit games
-    const finalWinAmount = (game.winningAmount || 0) * qty;
-    console.log(
-      `Final win amount: ${finalWinAmount} (${game.winningAmount} * ${qty})`,
-    );
-    return finalWinAmount;
+    const isExactMatch = betNumbers.some((betNum) => betNum.toString() === winNum);
+    return isExactMatch ? (game.winningAmount || 0) * qty : 0;
   }
 
   async publishResult(id: number) {
@@ -449,15 +373,20 @@ export class ResultService {
 
     console.log('game-histories', gameHistories);
 
+    const allGames = await this.prisma.game.findMany();
+    const gameMap = new Map(allGames.map((g) => [g.id, g]));
+
     for (const history of gameHistories) {
       let totalWinAmount = 0;
 
       for (const gameplay of history.gameplay) {
-        const isWinning = this.checkIfBetWins(gameplay, boards);
+        const winAmount = await this.calculateWinAmount(
+          gameplay,
+          boards,
+          gameMap,
+        );
 
-        if (isWinning) {
-          const winAmount = await this.calculateWinAmount(gameplay, boards);
-
+        if (winAmount > 0) {
           // Update gameplay with win amount
           await this.prisma.gamePlay.update({
             where: { id: gameplay.id },
