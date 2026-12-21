@@ -134,7 +134,7 @@ const Category = () => {
         <Image
           width={50}
           height={50}
-          src={image.startsWith('/uploads') ? `http://localhost:4020${image}` : image}
+          src={image.startsWith('/uploads') ? `${import.meta.env.VITE_BACKEND_URL || 'http://localhost:4020'}${image}` : image}
           alt={record.name}
           style={{ objectFit: 'cover' }}
         />
@@ -252,7 +252,7 @@ const Category = () => {
             >
               {imageUrl ? (
                 <Image
-                  src={imageUrl.startsWith('/uploads') ? `http://localhost:4020${imageUrl}` : imageUrl}
+                  src={imageUrl.startsWith('/uploads') ? `${import.meta.env.VITE_BACKEND_URL || 'http://localhost:4020'}${imageUrl}` : imageUrl}
                   alt="category"
                   style={{ width: '100%', height: '100%', objectFit: 'cover' }}
                   preview={false}
