@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { useNavigate } from "react-router-dom";
 import toast from "react-hot-toast";
 import { playGame, getPlayerGameHistory, playAgentGame, getAgentGameHistory } from "../api/games";
@@ -19,6 +19,53 @@ const Game = ({ category, games }) => {
   const [showConfirm, setShowConfirm] = useState(false);
   const [walletBalance, setWalletBalance] = useState(0);
   const [boxMode, setBoxMode] = useState({});
+  const lotteryRef = useRef(null);
+
+  const moveDigitFocus = (currentInput, offset) => {
+    const container = lotteryRef.current;
+    if (!container) return;
+    const inputs = Array.from(
+      container.querySelectorAll('input[data-digit-input="true"]:not(:disabled)')
+    );
+    const currentIndex = inputs.indexOf(currentInput);
+    if (currentIndex === -1) return;
+    const target = inputs[currentIndex + offset];
+    if (target) {
+      target.focus();
+      target.select?.();
+    }
+  };
+
+  const handleDigitKeyDown = (e) => {
+    if (e.key === 'Backspace' && e.currentTarget.value === '') {
+      e.preventDefault();
+      moveDigitFocus(e.currentTarget, -1);
+    }
+  };
+
+  const normalizeDigits = (rawValue, maxDigits) => {
+    const digits = rawValue.replace(/\D/g, '');
+    if (!digits) return '';
+    return maxDigits === 1 ? digits.slice(-1) : digits.slice(0, maxDigits);
+  };
+
+  const handleControlledDigitChange = (gameId, maxDigits, e) => {
+    const inputEl = e.currentTarget;
+    const nextValue = normalizeDigits(e.target.value, maxDigits);
+    setInputValues(prev => ({ ...prev, [gameId]: nextValue }));
+    if (nextValue.length === maxDigits) {
+      moveDigitFocus(inputEl, 1);
+    }
+  };
+
+  const handleUncontrolledDigitChange = (e) => {
+    const inputEl = e.currentTarget;
+    const nextValue = normalizeDigits(e.target.value, 1);
+    e.target.value = nextValue;
+    if (nextValue.length === 1) {
+      moveDigitFocus(inputEl, 1);
+    }
+  };
   console.log('GAME GAMES', games);
   console.log('view bets', historyBets);
   
@@ -224,7 +271,7 @@ const Game = ({ category, games }) => {
   };
 
   return (
-    <div className="lottery">
+    <div className="lottery" ref={lotteryRef}>
       {/* Game Timings */}
       {category?.timing?.[0]?.showTimes && (
         <div className="timings">
@@ -291,17 +338,14 @@ const Game = ({ category, games }) => {
             <div key={game.id} className="bet-row">
               <span className={`board ${game.board}`}>{game.board}</span>
               <input 
-                type="number" 
-                min="0" 
-                max="9" 
+                type="text"
+                inputMode="numeric"
+                pattern="[0-9]*"
+                data-digit-input="true"
                 placeholder="0-9" 
                 value={inputValues[game.id] || ''}
-                onChange={(e) => {
-                  const value = e.target.value;
-                  if (value === '' || (parseInt(value) >= 0 && parseInt(value) <= 9)) {
-                    setInputValues(prev => ({...prev, [game.id]: value}));
-                  }
-                }}
+                onChange={(e) => handleControlledDigitChange(game.id, 1, e)}
+                onKeyDown={handleDigitKeyDown}
                 disabled={!isGameActive()} 
               />
               <div className="qty">
@@ -346,17 +390,15 @@ const Game = ({ category, games }) => {
             <div key={game.id} className="bet-row">
               <span className={`board ${game.board}`}>{game.board}</span>
               <input 
-                type="number" 
-                min="0" 
-                max="99" 
+                type="text"
+                inputMode="numeric"
+                pattern="[0-9]*"
+                maxLength={2}
+                data-digit-input="true"
                 placeholder="00-99" 
                 value={inputValues[game.id] || ''}
-                onChange={(e) => {
-                  const value = e.target.value;
-                  if (value === '' || (parseInt(value) >= 0 && parseInt(value) <= 99)) {
-                    setInputValues(prev => ({...prev, [game.id]: value}));
-                  }
-                }}
+                onChange={(e) => handleControlledDigitChange(game.id, 2, e)}
+                onKeyDown={handleDigitKeyDown}
                 disabled={!isGameActive()} 
               />
               <div className="qty">
@@ -401,25 +443,20 @@ const Game = ({ category, games }) => {
               <div className="bet-row triple-digit">
                 <div className="top-row">
                   <span className={`board ${game.board}`}>{game.board}</span>
-                <input type="number" min="0" max="9" placeholder="0" disabled={!isGameActive()} onChange={(e) => {
-                  const value = e.target.value;
-                  if (value !== '' && (parseInt(value) < 0 || parseInt(value) > 9)) {
-                    e.target.value = '';
-                  }
-                }} />
-                <input type="number" min="0" max="9" placeholder="0" disabled={!isGameActive()} onChange={(e) => {
-                  const value = e.target.value;
-                  if (value !== '' && (parseInt(value) < 0 || parseInt(value) > 9)) {
-                    e.target.value = '';
-                  }
-                }} />
-                <input type="number" min="0" max="9" placeholder="0" disabled={!isGameActive()} onChange={(e) => {
-                  const value = e.target.value;
-                  if (value !== '' && (parseInt(value) < 0 || parseInt(value) > 9)) {
-                    e.target.value = '';
-                  }
-                }} />
-              </div>
+                  {[0, 1, 2].map((digitIdx) => (
+                    <input
+                      key={digitIdx}
+                      type="text"
+                      inputMode="numeric"
+                      pattern="[0-9]*"
+                      data-digit-input="true"
+                      placeholder="0"
+                      disabled={!isGameActive()}
+                      onChange={handleUncontrolledDigitChange}
+                      onKeyDown={handleDigitKeyDown}
+                    />
+                  ))}
+                </div>
               <div className="controls-section">
                 <div className="qty">
                   <button onClick={() => updateQuantity(game.id, -1)} disabled={!isGameActive()}>-</button>
@@ -486,31 +523,20 @@ const Game = ({ category, games }) => {
               <div className="bet-row four-digit">
                 <div className="top-row">
                   <span className={`board ${game.board}`}>{game.board}</span>
-                <input type="number" min="0" max="9" placeholder="0" disabled={!isGameActive()} onChange={(e) => {
-                  const value = e.target.value;
-                  if (value !== '' && (parseInt(value) < 0 || parseInt(value) > 9)) {
-                    e.target.value = '';
-                  }
-                }} />
-                <input type="number" min="0" max="9" placeholder="0" disabled={!isGameActive()} onChange={(e) => {
-                  const value = e.target.value;
-                  if (value !== '' && (parseInt(value) < 0 || parseInt(value) > 9)) {
-                    e.target.value = '';
-                  }
-                }} />
-                <input type="number" min="0" max="9" placeholder="0" disabled={!isGameActive()} onChange={(e) => {
-                  const value = e.target.value;
-                  if (value !== '' && (parseInt(value) < 0 || parseInt(value) > 9)) {
-                    e.target.value = '';
-                  }
-                }} />
-                <input type="number" min="0" max="9" placeholder="0" disabled={!isGameActive()} onChange={(e) => {
-                  const value = e.target.value;
-                  if (value !== '' && (parseInt(value) < 0 || parseInt(value) > 9)) {
-                    e.target.value = '';
-                  }
-                }} />
-              </div>
+                  {[0, 1, 2, 3].map((digitIdx) => (
+                    <input
+                      key={digitIdx}
+                      type="text"
+                      inputMode="numeric"
+                      pattern="[0-9]*"
+                      data-digit-input="true"
+                      placeholder="0"
+                      disabled={!isGameActive()}
+                      onChange={handleUncontrolledDigitChange}
+                      onKeyDown={handleDigitKeyDown}
+                    />
+                  ))}
+                </div>
               <div className="controls-section">
                 <div className="qty">
                   <button onClick={() => updateQuantity(game.id, -1)} disabled={!isGameActive()}>-</button>
