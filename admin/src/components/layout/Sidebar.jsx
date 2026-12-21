@@ -22,6 +22,7 @@ import {
   CustomerServiceOutlined,
   CustomerServiceFilled,
   PieChartOutlined,
+  QrcodeOutlined,
 } from "@ant-design/icons";
 
 const Sidebar = ({ isOpen, onClose, isMobile }) => {
@@ -57,6 +58,7 @@ const Sidebar = ({ isOpen, onClose, isMobile }) => {
     children: [
       { key: "/deposit",  icon: <MoneyCollectOutlined />, label: "Deposit" },     
       { key: "/withdraw", icon: <ExportOutlined />,       label: "Withdraw" },
+      { key: "/upi-details", icon: <QrcodeOutlined />,    label: "UPI Details" },
       { key: "/payment-settings", icon: <ClockCircleOutlined />, label: "Settings" },   
     ],
   },
@@ -113,7 +115,7 @@ const Sidebar = ({ isOpen, onClose, isMobile }) => {
       <Menu
         mode="inline"
         selectedKeys={[location.pathname]}
-        defaultOpenKeys={["master"]}
+        defaultOpenKeys={["master", "payments"]}
         items={menuItems}
         onClick={handleMenuClick}
         style={{

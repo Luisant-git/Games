@@ -23,6 +23,7 @@ import GameHistory from './pages/GameHistory'
 import Result from './pages/Result'
 import HistoryShowTime from './pages/HistoryShowTime'
 import PaymentSettings from './pages/PaymentSettings'
+import UpiDetails from './pages/UpiDetails'
 import OrderReport from './pages/OrderReport'
 import SummaryReport from './pages/SummaryReport'
 import PlayerReport from './pages/PlayerReport'
@@ -57,6 +58,7 @@ function App() {
             <Route path="deposit" element={<Deposit />} />
             <Route path="withdraw" element={<Withdraw />} />
             <Route path="payment-settings" element={<PaymentSettings />} />
+            <Route path="upi-details" element={<UpiDetails />} />
             <Route path='results' element={<Result />}></Route>
             <Route path='game-history' element={<GameHistory />}></Route>
             <Route path='history-showtime' element={<HistoryShowTime />}></Route>
