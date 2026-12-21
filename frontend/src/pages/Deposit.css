@@ -577,6 +577,11 @@
   background-color: #0056b3;
 }
 
+.copy-btn.copied,
+.copy-btn.copied:hover {
+  background-color: #16a34a;
+}
+
 .upi-note {
   font-size: 14px;
   color: var(--text-light-grey);

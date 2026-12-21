@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import "./Deposit.css";
 import { API_BASE_URL } from "../api/config";
 import { getPlayerWallet, getAgentWallet } from "../api/wallet";
@@ -97,6 +97,8 @@ const Deposit = () => {
   const [selectedUpiIndex, setSelectedUpiIndex] = useState(0);
   const [loadingUpi, setLoadingUpi] = useState(true);
   const [showOptional, setShowOptional] = useState(false);
+  const [copied, setCopied] = useState(false);
+  const copyTimerRef = useRef(null);
 
   // UPI Transfer fields
   const [upiId, setUpiId] = useState("");
@@ -132,6 +134,31 @@ const Deposit = () => {
     setScreenshotPreview(previewUrl);
     return () => URL.revokeObjectURL(previewUrl);
   }, [screenshotFile]);
+
+  useEffect(() => {
+    return () => {
+      if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
+    };
+  }, []);
+
+  const handleCopyUpiId = async (text) => {
+    try {
+      await navigator.clipboard.writeText(text);
+    } catch {
+      const textarea = document.createElement("textarea");
+      textarea.value = text;
+      textarea.style.position = "fixed";
+      textarea.style.opacity = "0";
+      document.body.appendChild(textarea);
+      textarea.select();
+      document.execCommand("copy");
+      textarea.remove();
+    }
+    setCopied(true);
+    toast.success("UPI ID copied to clipboard!");
+    if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
+    copyTimerRef.current = setTimeout(() => setCopied(false), 2000);
+  };
 
   const fetchBalance = async () => {
     try {
@@ -470,13 +497,10 @@ const Deposit = () => {
                     <span className="upi-id">{activeUpi.upiId}</span>
                     <button
                       type="button"
-                      className="copy-btn"
-                      onClick={() => {
-                        navigator.clipboard.writeText(activeUpi.upiId);
-                        toast.success("UPI ID copied to clipboard!");
-                      }}
+                      className={`copy-btn ${copied ? "copied" : ""}`}
+                      onClick={() => handleCopyUpiId(activeUpi.upiId)}
                     >
-                      📋 Copy
+                      {copied ? "✅ Copied" : "📋 Copy"}
                     </button>
                   </div>
                 </div>
