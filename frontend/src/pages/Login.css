@@ -285,13 +285,14 @@
 .category-card {
   flex: 1 1 0;
   min-width: calc(50% - 6px);
-  aspect-ratio: 3 / 2;
-  background: #eee;
+  background: transparent;
   border-radius: 10px;
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
   padding: 0;
   overflow: hidden;
-  display: block;
+  display: flex;
+  align-items: center;
+  justify-content: center;
   transition: transform 0.2s, box-shadow 0.2s;
   cursor: pointer;
   flex-shrink: 0;
@@ -305,12 +306,10 @@
 .category-card img,
 .category-banner .category-card img {
   width: 100% !important;
-  height: 100% !important;
-  object-fit: cover;
-  object-position: center;
-  border-radius: 0;
+  height: auto !important;
+  object-fit: contain;
+  border-radius: 10px;
   margin: 0 !important;
-  background: #eee;
   display: block;
 }
 
