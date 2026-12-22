@@ -1,13 +1,16 @@
 .app {
   min-height: 100vh;
+  width: 100%;
+  overflow-x: hidden;
   background: var(--background-color);
   color: var(--text-color);
 }
 
 .main-content {
-  margin-top: 60px;
-  margin-bottom: 70px;
-  min-height: calc(100vh - 130px);
+  padding-top: 56px;
+  padding-bottom: 76px;
+  min-height: 100vh;
+  width: 100%;
 }
 
 .auth-prompt {
